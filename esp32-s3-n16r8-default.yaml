@@ -1,0 +1,257 @@
+# Board: 4D Systems GEN4-ESP32 16MB (ESP32S3-R8N16)
+# Definition: definitions/boards/4d_systems_esp32s3_gen4_r8n16/manifest.
+
+substitutions:
+  flash_write_interval: 60min
+  
+preferences:
+  flash_write_interval: ${flash_write_interval}
+  
+esphome:
+  name: esp32-s3-n16r8
+  friendly_name: ESP32-S3-N16R8
+  build_flags: "-DBOARD_HAS_PSRAM"
+  on_boot:
+    priority: 600  # Runs as soon as hardware and lights are initialized
+    then:
+      # 1. Red
+      - light.turn_on:
+          id: onboard_rgb
+          brightness: 50%
+          red: 100%
+          green: 0%
+          blue: 0%
+          transition_length: 0s
+      - delay: 250ms
+
+      # 2. Yellow (Red + Green)
+      - light.turn_on:
+          id: onboard_rgb
+          red: 100%
+          green: 100%
+          blue: 0%
+          transition_length: 0s
+      - delay: 250ms
+
+      # 3. Green
+      - light.turn_on:
+          id: onboard_rgb
+          red: 0%
+          green: 100%
+          blue: 0%
+          transition_length: 0s
+      - delay: 250ms
+
+      # 4. Cyan (Green + Blue)
+      - light.turn_on:
+          id: onboard_rgb
+          red: 0%
+          green: 100%
+          blue: 100%
+          transition_length: 0s
+      - delay: 250ms
+
+      # 5. Blue
+      - light.turn_on:
+          id: onboard_rgb
+          red: 0%
+          green: 0%
+          blue: 100%
+          transition_length: 0s
+      - delay: 250ms
+
+      # 6. Magenta (Red + Blue)
+      - light.turn_on:
+          id: onboard_rgb
+          red: 100%
+          green: 0%
+          blue: 100%
+          transition_length: 0s
+      - delay: 250ms
+
+      # 7. White (All colors)
+      - light.turn_on:
+          id: onboard_rgb
+          red: 100%
+          green: 100%
+          blue: 100%
+          transition_length: 0s
+      - delay: 250ms
+
+      # Turn off after sequence finishes
+      - light.turn_off:
+          id: onboard_rgb
+          transition_length: 0s
+
+esp32:
+  variant: esp32s3
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+    advanced:
+      flash_chip: boya
+  
+psram:
+    mode: octal       # 8 MB PSRAM on N16R8 uses octal mode
+    speed: 80MHz
+
+api:
+  reboot_timeout: 0s
+  encryption:
+    key: "WH8ZzrGFd6AYgln/FafQ30LJsyoXWJvZuxPrHpibRKY="
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: ESP32-S3-N16R8 Fallback Hotspot
+    password: "wFQXcEayTr6G"
+
+captive_portal:
+
+debug:
+  update_interval: 10s
+
+runtime_stats:
+  log_interval: 60s
+
+logger:
+  level: WARN
+  hardware_uart: UART0
+  tx_buffer_size: 256
+  logs:
+    modbus: WARN
+    modbus_controller: WARN
+    esp32_ble_tracker: WARN
+    esp32_ble_client: WARN
+    jk_bms_ble: WARN
+
+mdns:
+  disabled: false
+
+web_server:
+  port: 80
+  local: true
+  log: false
+
+time:
+  - platform: sntp
+    id: sntp_time
+
+light:
+  - platform: esp32_rmt_led_strip
+    id: onboard_rgb
+    name: "Onboard RGB LED"
+    pin: GPIO48
+    num_leds: 1
+    channel_colors: GRB
+    chipset: ws2812
+
+button:
+  - platform: restart
+    id: internal_restart_button
+    internal: true
+  - platform: template
+    name: "Risky! Restart Esp32 device"
+    on_press:
+      - script.execute: save_and_restart_esp
+
+sensor:
+  - platform: wifi_signal # Reports the WiFi signal strength in %
+    name: wifi signal strength
+    filters:
+      - lambda: return min(max(2 * (x + 100.0), 0.0), 100.0);
+    unit_of_measurement: "%"
+    id: wifi_signal_pct
+    update_interval: 60s
+    entity_category: "diagnostic" 
+    
+  - platform: debug
+    min_free:
+      name: "Info: Memory Heap Min Free"
+      icon: mdi:airbag
+      device_class: data_size
+      state_class: measurement
+      unit_of_measurement: "B"
+      entity_category: "diagnostic" 
+    # 1. Total available heap space in bytes
+    free:
+      name: "Info: Memory free"
+      device_class: data_size
+      state_class: measurement
+      unit_of_measurement: "B"
+      icon: mdi:airbag
+      entity_category: "diagnostic" 
+    psram:
+      name: "Info: Free PSRAM"
+      device_class: data_size
+      state_class: measurement
+      unit_of_measurement: "B"
+      icon: mdi:airbag
+      entity_category: "diagnostic" 
+
+    # 2. Heap fragmentation percentage (Supported natively on ESP8266)
+    fragmentation:
+      name: "Info: Memory Heap Fragmentation"
+      unit_of_measurement: "%"
+      icon: mdi:airbag
+      entity_category: "diagnostic" 
+
+    # 3. The single largest chunk of memory available
+    block:
+      name: "Info: Memory Max Free Block"
+      device_class: data_size
+      state_class: measurement
+      unit_of_measurement: "B"
+      icon: mdi:airbag
+      entity_category: "diagnostic" 
+
+    loop_time:
+      name: "Info: Loop Time"
+      device_class: duration
+      icon: mdi:airbag
+      entity_category: "diagnostic" 
+
+    cpu_frequency:
+      name: "Info: CPU Frequency"
+      device_class: frequency
+      state_class: measurement
+      unit_of_measurement: "Hz"
+      icon: mdi:airbag
+      entity_category: "diagnostic" 
+
+  - platform: uptime
+    name: "Info: System Uptime"
+    id: uptime_seconds
+    update_interval: 5s
+    entity_category: "diagnostic" 
+    
+text_sensor:
+  - platform: debug
+    device:
+      name: "Info: System Device"
+      entity_category: "diagnostic" 
+
+  - platform: uptime
+    name: "Info: System Uptime Formatted"
+    icon: "mdi:clock-start"
+    format:
+      separator: ""
+      days: "d"
+      hours: "h"
+      minutes: "m"
+    entity_category: "diagnostic" 
+    
+script:
+  - id: save_and_restart_esp
+    then:
+      - logger.log: "Saving global variables to flash before restart..."
+      - delay: 100ms
+      - lambda: |-
+          global_preferences->sync();
+      - delay: 500ms
+      - button.press: internal_restart_button  
+
